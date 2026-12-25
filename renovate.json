@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "timezone": "Europe/Zurich",
+  "schedule": [
+    "every weekend"
+  ],
+  "docker-compose": {
+    "managerFilePatterns": [
+      "/(^|/)templates/.+docker-compose\\.ya?ml(\\.j2)?$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Ignorer le tag :latest de Nextcloud AIO",
+      "matchFileNames": [
+        "templates/nextcloud/**"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Grouper les mises à jour mineures et patch",
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "mises à jour docker (mineures et patch)"
+    }
+  ]
+}
