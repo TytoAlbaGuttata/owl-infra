@@ -1,0 +1,29 @@
+services:
+  adguard:
+    image: adguard/adguardhome:v0.107.77
+    container_name: adguard
+    restart: unless-stopped
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    networks:
+      - proxy-net
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+    volumes:
+      - /mnt/ssd/owl-data/adguard/work:/opt/adguardhome/work
+      - /mnt/ssd/owl-data/adguard/conf:/opt/adguardhome/conf
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.adguard.rule=Host(`dns.owl-nest.ch`)"
+      - "traefik.http.routers.adguard.entrypoints=web"
+      - "traefik.docker.network=proxy-net"
+      - "traefik.http.services.adguard.loadbalancer.server.port=80"
+
+networks:
+  proxy-net:
+    external: true

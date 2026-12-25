@@ -1,0 +1,16 @@
+all:
+  children:
+    pi:
+      hosts:
+        owl-nest:
+          ansible_host: 10.0.0.4
+          ansible_user: owl-admin
+          ansible_ssh_private_key_file: ~/.ssh/id_owladmin
+          ansible_python_interpreter: /usr/bin/python3.13
+    mac:
+      hosts:
+        owl-stash:
+          ansible_host: 10.0.0.20
+          ansible_user: owl-admin
+          ansible_ssh_private_key_file: ~/.ssh/id_owladmin
+          ansible_python_interpreter: /usr/bin/python3.14

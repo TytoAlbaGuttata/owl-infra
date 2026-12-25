@@ -1,0 +1,41 @@
+# Dossier racine des données persistantes sur le NVMe
+data_root: /mnt/ssd/owl-data
+
+# Dossier où Ansible va déposer les docker-compose.yml et .env sur la Pi
+stack_root: /mnt/ssd/owl-infra
+
+# Liste des services gérés par Ansible (dans l'ordre de démarrage)
+owl_services:
+  - .              # cloudflared + traefik (racine)
+  - authentik
+  - adguard
+  - audiobookshelf
+  - budget
+  - github-stats
+  - homepage
+  - monitoring
+  - navidrome
+  - sonarqube
+  - vaultwarden
+  - vikunja
+  - wiki
+
+# Dossiers à créer sur le NVMe avec les bons droits (UID/GID)
+owl_data_dirs:
+  - { path: "{{ data_root }}/adguard/work", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/adguard/conf", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/audiobookshelf/config", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/audiobookshelf/metadata", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/audiobookshelf/logs", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/actualbudget/data", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/vaultwarden/data", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/navidrome/data", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/navidrome/music", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/monitoring/loki", owner: 10001, group: 10001 }
+  - { path: "{{ data_root }}/monitoring/grafana", owner: 472, group: 472 }
+  - { path: "{{ data_root }}/monitoring/prometheus", owner: 65534, group: 65534 }
+  - { path: "{{ data_root }}/monitoring/alloy", owner: 1000, group: 985 }
+  - { path: "{{ data_root }}/vikunja/files", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/wiki/data", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/homepage/config", owner: 1000, group: 1000 }
+  - { path: "{{ data_root }}/homepage/images", owner: 1000, group: 1000 }
