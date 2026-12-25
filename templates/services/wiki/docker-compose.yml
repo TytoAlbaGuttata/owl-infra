@@ -15,7 +15,7 @@ services:
       - wiki-internal
 
   wiki:
-    image: ghcr.io/requarks/wiki:2.5.317
+    image: ghcr.io/requarks/wiki:3.12.0
     container_name: wiki
     restart: unless-stopped
     user: "1000:1000"
