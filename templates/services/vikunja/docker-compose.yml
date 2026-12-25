@@ -15,7 +15,7 @@ services:
       - vikunja-internal
 
   vikunja:
-    image: vikunja/vikunja:2.3.0
+    image: vikunja/vikunja:2.9.1
     container_name: vikunja
     restart: unless-stopped
     user: "1000:1000"

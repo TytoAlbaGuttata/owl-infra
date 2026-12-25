@@ -2,7 +2,7 @@ name: owl-monitoring
 
 services:
   grafana:
-    image: grafana/grafana:13.1.0
+    image: grafana/grafana:13.4.1
     container_name: grafana
     restart: always
     user: "472:472"
@@ -41,7 +41,7 @@ services:
       - "traefik.http.services.grafana.loadbalancer.server.port=3000"
 
   prometheus:
-    image: prom/prometheus:v3.5.4
+    image: prom/prometheus:v3.17.0
     container_name: prometheus
     restart: always
     user: "65534:65534"
@@ -61,7 +61,7 @@ services:
       - monitor-net
 
   node-exporter:
-    image: prom/node-exporter:v1.11.1
+    image: prom/node-exporter:v1.13.1
     container_name: node-exporter
     restart: always
     command:
@@ -87,7 +87,7 @@ services:
       - monitor-net
 
   loki:
-    image: grafana/loki:3.7.3
+    image: grafana/loki:3.7.11
     container_name: loki
     user: "10001:10001"
     read_only: true
@@ -104,7 +104,7 @@ services:
     restart: always
 
   alloy:
-    image: grafana/alloy:v1.17.0
+    image: grafana/alloy:v1.23.0
     container_name: alloy
     user: "1000:985"
     read_only: true
