@@ -1,0 +1,52 @@
+- name: Déployer la configuration de base sur la Pi
+  hosts: pi
+  become: true
+  tasks:
+    - name: Créer les dossiers de données NVMe avec les bons droits
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "0755"
+      loop: "{{ owl_data_dirs }}"
+
+    - name: Créer le dossier principal des stacks
+      ansible.builtin.file:
+        path: "{{ stack_root }}"
+        state: directory
+        owner: owl-admin
+        group: owl-admin
+        mode: "0755"
+
+    - name: Copier les fichiers de configuration (sans les .env.j2)
+      become: false
+      ansible.posix.synchronize:
+        src: "../templates/services/"
+        dest: "{{ stack_root }}/"
+        rsync_opts:
+          - "--exclude=*.env.j2"
+          - "--chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r"
+
+    - name: Générer les fichiers .env depuis le vault
+      ansible.builtin.template:
+        src: "../templates/services/{{ item }}/.env.j2"
+        dest: "{{ stack_root }}/{{ item }}/.env"
+        owner: owl-admin
+        group: owl-admin
+        mode: "0600"
+      loop:
+        - .
+        - audiobookshelf
+        - authentik
+        - github-stats
+        - homepage
+        - monitoring
+        - sonarqube
+        - vikunja
+        - wiki
+
+    - name: Vérifier que le réseau Docker proxy-net existe
+      community.docker.docker_network:
+        name: proxy-net
+        driver: bridge

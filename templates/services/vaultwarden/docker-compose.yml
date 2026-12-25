@@ -1,0 +1,34 @@
+name: owl-vaultwarden
+
+services:
+  vaultwarden:
+    image: vaultwarden/server:1.37.2
+    container_name: vaultwarden
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # user: "1000:1000" 
+    read_only: true
+
+    tmpfs:
+      - /tmp:size=50M
+    volumes:
+      - /mnt/ssd/owl-data/vaultwarden/data:/data
+
+    networks:
+      - proxy-net
+
+    environment:
+      - WEBSOCKET_ENABLED=true
+      - SIGNUPS_ALLOWED=false
+
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy-net"
+      - "traefik.http.routers.vaultwarden.rule=Host(`warden.owl-nest.ch`)"
+      - "traefik.http.routers.vaultwarden.entrypoints=web"
+      - "traefik.http.services.vaultwarden.loadbalancer.server.port=80"
+
+networks:
+  proxy-net:
+    external: true

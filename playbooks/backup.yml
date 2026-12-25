@@ -1,0 +1,111 @@
+---
+- name: Préparer le serveur de backup (owl-stash)
+  hosts: mac
+  become: true
+  tasks:
+    - name: Installer borgbackup sur owl-stash
+      ansible.builtin.apt:
+        name: borgbackup
+        state: present
+        update_cache: true
+
+    - name: Créer le dossier /pi_backups
+      ansible.builtin.file:
+        path: /pi_backups
+        state: directory
+        owner: owl-admin
+        group: owl-admin
+        mode: "0700"
+
+- name: Configurer les sauvegardes Borg sur la Pi (owl-nest)
+  hosts: pi
+  become: true
+  vars:
+    borg_repo: "ssh://owl-admin@10.0.0.20/pi_backups"
+    backup_script_path: "/usr/local/bin/owl-backup.sh"
+    db_dump_dir: "/mnt/ssd/owl-data/backups/db"
+  tasks:
+    - name: Installer borgbackup sur owl-nest
+      ansible.builtin.apt:
+        name: borgbackup
+        state: present
+
+    - name: Créer le dossier local pour les dumps PostgreSQL
+      ansible.builtin.file:
+        path: "{{ db_dump_dir }}"
+        state: directory
+        mode: "0700"
+
+    - name: Générer une clé SSH dédiée aux backups Borg
+      community.crypto.openssh_keypair:
+        path: /root/.ssh/id_borg
+        type: ed25519
+        comment: "borg-backup@owl-nest"
+      register: borg_ssh_key
+
+    - name: Autoriser la clé SSH de backup sur owl-stash (restreinte à borg serve)
+      delegate_to: owl-stash
+      ansible.posix.authorized_key:
+        user: owl-admin
+        state: present
+        key: "{{ borg_ssh_key.public_key }}"
+        key_options: 'command="borg serve --restrict-to-path /pi_backups",restrict'
+
+    - name: Initialiser le dépôt Borg (si non existant)
+      ansible.builtin.command:
+        cmd: "borg init --encryption=repokey-blake2 {{ borg_repo }}"
+      environment:
+        BORG_PASSPHRASE: "{{ vault_borg_passphrase }}"
+        BORG_RSH: "ssh -i /root/.ssh/id_borg -o StrictHostKeyChecking=accept-new"
+      register: borg_init
+      failed_when:
+        - borg_init.rc != 0
+        - "'A repository already exists' not in borg_init.stderr"
+      changed_when: borg_init.rc == 0
+
+    - name: Déployer le script de sauvegarde
+      ansible.builtin.copy:
+        dest: "{{ backup_script_path }}"
+        mode: "0700"
+        content: |
+          #!/bin/bash
+          set -euo pipefail
+
+          export BORG_REPO="{{ borg_repo }}"
+          export BORG_PASSPHRASE="{{ vault_borg_passphrase }}"
+          export BORG_RSH="ssh -i /root/.ssh/id_borg -o StrictHostKeyChecking=accept-new"
+
+          DUMP_DIR="{{ db_dump_dir }}"
+          mkdir -p "$DUMP_DIR"
+
+          # 1. Dumps PostgreSQL
+          docker exec authentik-db pg_dumpall -U "authentik" > "$DUMP_DIR/authentik.sql"
+          docker exec sonarqube_db pg_dumpall -U "{{ sonar_db_user }}" > "$DUMP_DIR/sonarqube.sql"
+          docker exec vikunja_db pg_dumpall -U "{{ vikunja_db_user }}" > "$DUMP_DIR/vikunja.sql"
+          docker exec wiki_db pg_dumpall -U "{{ wiki_db_user }}" > "$DUMP_DIR/wiki.sql"
+
+          # 2. Création de l'archive Borg
+          borg create \
+            --verbose \
+            --filter AME \
+            --stats \
+            --compression zstd,3 \
+            ::'{hostname}-{now:%Y-%m-%d_%H-%M}' \
+            /mnt/ssd/owl-data \
+            /mnt/ssd/owl-infra
+
+          # 3. Rétention
+          borg prune \
+            --list \
+            --keep-daily=7 \
+            --keep-weekly=4 \
+            --keep-monthly=6
+
+          borg compact
+
+    - name: Planifier le cron nocturne (3h00)
+      ansible.builtin.cron:
+        name: "Sauvegarde Borg owl-nest vers owl-stash"
+        minute: "0"
+        hour: "3"
+        job: "{{ backup_script_path }} >> /var/log/owl-backup.log 2>&1"

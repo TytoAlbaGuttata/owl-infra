@@ -1,0 +1,83 @@
+---
+- name: Mettre à jour le système (owl-nest et owl-stash)
+  hosts: all
+  become: true
+  tags: [system]
+  tasks:
+    - name: Mettre à jour le cache apt et les paquets système
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+        autoremove: true
+        autoclean: true
+
+    - name: Vérifier si un redémarrage système est nécessaire
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_file
+
+    - name: Afficher l'état du redémarrage
+      ansible.builtin.debug:
+        msg: "Un redémarrage de {{ inventory_hostname }} est requis pour appliquer certaines mises à jour système."
+      when: reboot_file.stat.exists
+
+- name: Mettre à jour les stacks Docker de la Raspberry Pi
+  hosts: pi
+  become: true
+  tags: [docker]
+  vars:
+    stack_root: /mnt/ssd/owl-infra
+    stacks:
+      - "."
+      - authentik
+      - adguard
+      - audiobookshelf
+      - budget
+      - github-stats
+      - monitoring
+      - homepage
+      - navidrome
+      - sonarqube
+      - vaultwarden
+      - vikunja
+      - wiki
+  tasks:
+    - name: Télécharger les images Docker définies dans les compose
+      ansible.builtin.command:
+        cmd: docker compose pull
+        chdir: "{{ stack_root }}/{{ item }}"
+      loop: "{{ stacks }}"
+      changed_when: false
+
+    - name: Recréer les conteneurs si l'image ou la config a changé
+      ansible.builtin.command:
+        cmd: docker compose up -d --remove-orphans
+        chdir: "{{ stack_root }}/{{ item }}"
+      loop: "{{ stacks }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Recreated' in compose_up.stderr or 'Created' in compose_up.stderr"
+
+    - name: Nettoyer les anciennes images Docker inutilisées
+      ansible.builtin.command:
+        cmd: docker image prune -f
+      register: prune_result
+      changed_when: "'Total reclaimed space: 0B' not in prune_result.stdout"
+
+- name: Mettre à jour Nextcloud AIO sur owl-stash
+  hosts: mac
+  become: true
+  tags: [docker]
+  vars:
+    nextcloud_dir: "/home/owl-admin/nextcloud_config"
+  tasks:
+    - name: Télécharger la dernière image du mastercontainer Nextcloud AIO
+      ansible.builtin.command:
+        cmd: docker compose pull
+        chdir: "{{ nextcloud_dir }}"
+      changed_when: false
+
+    - name: Recréer le conteneur si une nouvelle image est disponible
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ nextcloud_dir }}"
+      changed_when: false

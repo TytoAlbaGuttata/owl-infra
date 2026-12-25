@@ -1,0 +1,37 @@
+---
+- name: Déployer Nextcloud AIO sur owl-stash
+  hosts: mac
+  become: true
+  vars:
+    nextcloud_dir: "/home/owl-admin/nextcloud_config"
+  tasks:
+    - name: Créer le dossier Nextcloud
+      ansible.builtin.file:
+        path: "{{ nextcloud_dir }}"
+        state: directory
+        owner: owl-admin
+        group: owl-admin
+        mode: "0755"
+
+    - name: Déployer le docker-compose.yml
+      ansible.builtin.copy:
+        src: "../templates/nextcloud/docker-compose.yml"
+        dest: "{{ nextcloud_dir }}/docker-compose.yml"
+        owner: owl-admin
+        group: owl-admin
+        mode: "0644"
+
+    - name: Déployer le fichier .env
+      ansible.builtin.copy:
+        dest: "{{ nextcloud_dir }}/.env"
+        owner: owl-admin
+        group: owl-admin
+        mode: "0600"
+        content: |
+          NEXTCLOUD_DATADIR=/home/owl-admin/nextcloud_data
+
+    - name: Démarrer Nextcloud AIO
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ nextcloud_dir }}"
+      changed_when: false
