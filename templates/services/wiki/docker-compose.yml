@@ -2,7 +2,7 @@ name: owl-wiki
 
 services:
   db_wiki:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     container_name: wiki_db
     restart: unless-stopped
     environment:
