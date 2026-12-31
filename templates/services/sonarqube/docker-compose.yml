@@ -26,7 +26,7 @@ services:
       - "traefik.docker.network=proxy-net"
 
   db_sonarqube:
-    image: postgres:15
+    image: postgres:19
     container_name: sonarqube_db
     restart: always
     environment:
@@ -34,7 +34,7 @@ services:
       - POSTGRES_PASSWORD=${SONAR_DB_PASSWORD}
       - POSTGRES_DB=${SONAR_DB_NAME}
     volumes:
-      - sonarqube_db_data:/var/lib/postgresql/data
+      - sonarqube_db_data_v19:/var/lib/postgresql
     networks:
       - sonarqube-internal
 
@@ -42,7 +42,7 @@ volumes:
   sonarqube_data:
   sonarqube_extensions:
   sonarqube_logs:
-  sonarqube_db_data:
+  sonarqube_db_data_v19:
 
 networks:
   proxy-net:

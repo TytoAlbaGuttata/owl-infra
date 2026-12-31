@@ -2,7 +2,7 @@ name: owl-wiki
 
 services:
   db_wiki:
-    image: postgres:15-alpine
+    image: postgres:19-alpine
     container_name: wiki_db
     restart: unless-stopped
     environment:
@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - db_data_pg19:/var/lib/postgresql
     networks:
       - wiki-internal
 
@@ -48,7 +48,7 @@ services:
       - "traefik.http.services.wiki.loadbalancer.server.port=3000"
 
 volumes:
-  db_data:
+  db_data_pg19:
 
 networks:
   proxy-net:
