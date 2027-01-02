@@ -39,3 +39,17 @@ owl_data_dirs:
   - { path: "{{ data_root }}/wiki/data", owner: 1000, group: 1000 }
   - { path: "{{ data_root }}/homepage/config", owner: 1000, group: 1000 }
   - { path: "{{ data_root }}/homepage/images", owner: 1000, group: 1000 }
+
+# Applications perso déployées depuis Git (build local)
+owl_apps:
+  - name: owl-nest
+    repo: https://github.com/tytoalbaguttata/owl-nest.git
+    dest: /mnt/ssd/owl-nest
+    version: main
+  - name: tyto-api
+    repo: https://github.com/tytoalbaguttata/tyto-api.git
+    dest: /mnt/ssd/tyto-api
+    version: main
+    templates:
+      - src: ../templates/apps/tyto-api/config.py.j2
+        dest: /mnt/ssd/tyto-api/config.py

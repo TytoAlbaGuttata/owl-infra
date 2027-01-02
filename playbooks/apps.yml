@@ -1,0 +1,83 @@
+---
+- name: Déployer et mettre à jour les applications perso
+  hosts: pi
+  vars:
+    selected_apps: >-
+      {{
+        owl_apps
+        | selectattr('name', 'equalto', target_app)
+        | list
+        if target_app is defined
+        else owl_apps
+      }}
+  tasks:
+    - name: Mettre à jour les dépôts Git
+      ansible.builtin.git:
+        repo: "{{ item.repo }}"
+        dest: "{{ item.dest }}"
+        version: "{{ item.version | default('main') }}"
+        update: true
+      loop: "{{ selected_apps }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: git_results
+
+    - name: Créer le dossier de déploiement des apps
+      ansible.builtin.file:
+        path: "{{ stack_root }}/apps/{{ item.name }}"
+        state: directory
+        mode: "0755"
+      loop: "{{ selected_apps }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Copier les docker-compose.yml
+      ansible.builtin.copy:
+        src: "../templates/apps/{{ item.name }}/docker-compose.yml"
+        dest: "{{ stack_root }}/apps/{{ item.name }}/docker-compose.yml"
+        mode: "0644"
+      loop: "{{ selected_apps }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: compose_results
+
+    - name: Générer les fichiers de secrets depuis les templates
+      ansible.builtin.template:
+        src: "{{ item.1.src }}"
+        dest: "{{ item.1.dest }}"
+        mode: "0600"
+      loop: "{{ selected_apps | subelements('templates', skip_missing=True) }}"
+      loop_control:
+        label: "{{ item.0.name }} -> {{ item.1.dest }}"
+      register: template_results
+
+    - name: Repérer les applications dont la config a changé
+      ansible.builtin.set_fact:
+        changed_compose_apps: >-
+          {{
+            compose_results.results
+            | selectattr('changed', 'equalto', true)
+            | map(attribute='item.name')
+            | list
+          }}
+        changed_template_apps: >-
+          {{
+            template_results.results | default([])
+            | selectattr('changed', 'equalto', true)
+            | map(attribute='item.0.name')
+            | list
+          }}
+
+    - name: Reconstruire et relancer les conteneurs modifiés
+      ansible.builtin.command:
+        cmd: docker compose up -d --build
+        chdir: "{{ stack_root }}/apps/{{ item.item.name }}"
+      loop: "{{ git_results.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: >-
+        item.changed
+        or (item.item.name in changed_compose_apps)
+        or (item.item.name in changed_template_apps)
+        or (force_rebuild | default(false) | bool)
+      changed_when: true
